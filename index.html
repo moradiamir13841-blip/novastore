@@ -1,0 +1,78 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>نوااستور</title>
+<style>
+:root{--bg:#0a0a0a;--cd:#161213;--t:#f5eaea;--m:#a08a8a;--a:#ef4444;--b:#b91c1c}
+*{box-sizing:border-box;margin:0;font-family:Vazirmatn,Tahoma,sans-serif}
+body{background:var(--bg);color:var(--t);padding:64px 0 74px;max-width:720px;margin:auto}
+input,select,textarea,button{font-size:15px;color:var(--t);background:var(--cd);border:1px solid #2a1d1f;border-radius:12px;padding:10px;width:100%}
+button{cursor:pointer;width:auto}.p{background:linear-gradient(135deg,var(--a),var(--b));color:#fff;font-weight:700;border:0}
+#top{position:fixed;top:0;inset-inline:0;max-width:720px;margin:auto;padding:10px;background:var(--bg);z-index:5}
+#nav{position:fixed;bottom:0;inset-inline:0;max-width:720px;margin:auto;display:flex;background:var(--cd);border-top:1px solid #2a1d1f;z-index:5}
+#nav button{flex:1;border:0;border-radius:0;background:none;color:var(--m);padding:14px 4px}#nav .on{color:var(--a)}
+h3{margin:16px 12px 8px}.row{display:flex;gap:10px;overflow-x:auto;padding:0 12px 4px}
+.ac{min-width:104px;background:var(--cd);border-radius:16px;padding:12px;display:grid;gap:4px;text-align:center;cursor:pointer;transition:.2s}.ac:hover{transform:translateY(-3px)}
+.ic{font-size:34px;background:#251a1c;border-radius:14px;padding:8px}small{color:var(--m)}
+.ban{min-width:260px;height:110px;border-radius:18px;padding:16px;background:linear-gradient(135deg,#b91c1c,#450a0a);cursor:pointer;display:grid;align-content:end}
+.li{display:flex;gap:12px;align-items:center;background:var(--cd);border-radius:14px;padding:12px;margin:8px 12px}.li>div{flex:1}
+.ch{padding:8px 16px;border-radius:20px;white-space:nowrap;width:auto}.pad{padding:12px;display:grid;gap:10px}
+#ov{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:9;max-width:720px;margin:auto;display:none;padding:14px}
+.bar{height:8px;background:#2a1d1f;border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--a)}
+</style>
+<div id=top><input id=q placeholder="جستجو در نوااستور…" oninput="srch()"></div><div id=v></div><div id=ov></div><div id=nav></div>
+<script>
+// برای آپدیت بدون بیلد مجدد APK، آدرس raw فایل apps.json در گیت‌هاب را اینجا بگذارید
+const CATALOG_URL='';
+const $=s=>document.querySelector(s),T=localStorage,fa=n=>Number(n).toLocaleString('fa'),sz=b=>fa((b/1048576).toFixed(1))+' MB';
+let C,tab='home',DL={},cur=null,F={cat:'',free:'',min:''},reg=false;
+const J=(k,d)=>JSON.parse(T[k]||d),inst=()=>J('inst','{}'),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load(){try{if(CATALOG_URL)C=await(await fetch(CATALOG_URL,{cache:'no-store'})).json()}catch{}
+ if(!C)C=await(await fetch('apps.json')).json();
+ C.apps.forEach(a=>{a.cat=C.categories.find(c=>c.id==a.category_id).name;a.v=a.versions.reduce((x,y)=>y.version_code>x.version_code?y:x)})}
+const rate=a=>{const r=J('rv','{}')[a.id]||[];return r.length?+(r.reduce((s,x)=>s+x.rating,0)/r.length).toFixed(1):0};
+const dls=a=>a.downloads+J('hist','[]').filter(h=>h.app==a.id).length;
+const list=(o={})=>C.apps.filter(a=>(!o.q||(a.name+a.dev).includes(o.q))&&(!o.cat||a.category_id==o.cat)&&(!o.free||(o.free==1?!a.price:a.price>0))&&(!o.min||rate(a)>=o.min)&&(!o.featured||a.featured)).sort((x,y)=>o.sort=='new'?y.id-x.id:dls(y)-dls(x));
+const card=a=>`<div class=ac onclick="openApp(${a.id})"><div class=ic>${a.icon}</div><b>${esc(a.name)}</b><small>★ ${rate(a)?fa(rate(a)):'-'} · ${a.price?fa(a.price)+' ت':'رایگان'}</small></div>`;
+const item=a=>`<div class=li onclick="openApp(${a.id})"><div class=ic>${a.icon}</div><div><b>${esc(a.name)}</b><br><small>${esc(a.dev)} · ${esc(a.cat)} · ★ ${rate(a)?fa(rate(a)):'-'}</small></div></div>`;
+function nav(){$('#nav').innerHTML=[['home','🧭','کاوش'],['cats','🗂️','دسته‌ها'],['dl','⬇️','دانلودها'],['me','👤','پروفایل']].map(([k,i,n])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')">${i}<br><small>${n}</small></button>`).join('')}
+function go(t){tab=t;$('#q').value='';nav();view()}
+const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+function view(){const v=$('#v');
+ if(tab=='home')v.innerHTML=`<h3>ویژه</h3><div class=row>${list({featured:1}).map(a=>`<div class=ban onclick="openApp(${a.id})"><span style="font-size:30px">${a.icon}</span><b>${esc(a.name)}</b></div>`).join('')}</div><h3>پربازدیدها</h3><div class=row>${list().map(card).join('')}</div><h3>تازه‌ها</h3><div class=row>${list({sort:'new'}).map(card).join('')}</div>`;
+ else if(tab=='cats')v.innerHTML=`<div class=row style="padding-top:8px"><button class=ch onclick="F.cat='';view()">همه</button>${C.categories.map(c=>`<button class="ch ${F.cat==c.id?'p':''}" onclick="F.cat=${c.id};view()">${c.name}</button>`).join('')}</div>
+  <div class=row><select onchange="F.free=this.value;view()"><option value="">رایگان/پولی</option><option value=1 ${F.free=='1'?'selected':''}>رایگان</option><option value=2 ${F.free=='2'?'selected':''}>پولی</option></select><select onchange="F.min=this.value;view()"><option value="">هر امتیاز</option><option value=3 ${F.min=='3'?'selected':''}>۳+ ★</option><option value=4 ${F.min=='4'?'selected':''}>۴+ ★</option></select></div>${list(F).map(item).join('')||'<p class=pad>موردی نیست</p>'}`;
+ else if(tab=='dl'){const i=inst(),u=C.apps.filter(a=>i[a.id]&&a.v.version_code>i[a.id]);
+  v.innerHTML=`<h3>بروزرسانی‌ها (${fa(u.length)})</h3>${u.map(a=>`<div class=li><div class=ic>${a.icon}</div><div><b>${esc(a.name)}</b><br><small>نسخه ${esc(a.v.version)}</small></div><button class=p onclick="startDL(${a.id})">بروزرسانی</button></div>`).join('')||'<p class=pad><small>همه‌چیز به‌روز است</small></p>'}<h3>دانلودهای جاری</h3><div id=dls></div>`;ui()}
+ else{const u=T.t&&J('users','{}')[T.t];
+  if(!u){v.innerHTML=`<div class=pad><h3>${reg?'ثبت‌نام':'ورود'}</h3>${reg?'<input id=n placeholder="نام">':''}<input id=i placeholder="ایمیل یا شماره موبایل" dir=ltr><input id=p type=password placeholder="رمز عبور" dir=ltr><button class=p onclick="auth()">${reg?'ثبت‌نام':'ورود'}</button><small onclick="reg=!reg;view()" style="cursor:pointer">${reg?'حساب دارید؟ ورود':'حساب ندارید؟ ثبت‌نام'}</small><p id=e style="color:#f87171"></p></div>`;return}
+  const h=J('hist','[]').slice().reverse();
+  v.innerHTML=`<div class=pad><h3>${esc(u.name)}</h3><small>${esc(T.t)}</small><button onclick="delete T.t;view()">خروج</button></div><h3>تاریخچه دانلود</h3>${h.map(x=>`<div class=li><div class=ic>${x.icon}</div><div><b>${esc(x.name)}</b><br><small>نسخه ${esc(x.ver)} · ${x.at}</small></div></div>`).join('')||'<p class=pad><small>خالی</small></p>'}`}}
+async function auth(){const id=$('#i').value.trim(),pw=$('#p').value,U=J('users','{}'),e=m=>$('#e').textContent=m;
+ if(reg){if(!/^(\S+@\S+\.\S+|09\d{9})$/.test(id))return e('ایمیل یا موبایل معتبر نیست');if(pw.length<6)return e('رمز حداقل ۶ کاراکتر');if(U[id])return e('این حساب قبلاً ثبت شده');
+  U[id]={name:$('#n').value||id,h:await sha(pw)};T.users=JSON.stringify(U)}
+ else if(!U[id]||U[id].h!=await sha(pw))return e('اطلاعات ورود اشتباه است');
+ T.t=id;view()}
+function srch(){const t=$('#q').value.trim();if(!t)return view();$('#v').innerHTML=list({q:t}).map(item).join('')||'<p class=pad>نتیجه‌ای نیست</p>'}
+function openApp(id){const a=C.apps.find(x=>x.id==id),rv=J('rv','{}')[id]||[];cur=a;const o=$('#ov');o.style.display='block';
+ o.innerHTML=`<button onclick="$('#ov').style.display='none'">✕ بستن</button><div class=pad><div class=ic style="font-size:60px;text-align:center">${a.icon}</div><h2>${esc(a.name)}</h2><small>${esc(a.dev)} · ${esc(a.cat)}</small><small>نسخه ${esc(a.v.version)} · ${sz(a.v.size)} · ★ ${rate(a)?fa(rate(a)):'-'} · ${fa(dls(a))} دانلود</small><div id=ob></div><p>${esc(a.description)}</p>
+ <h3 style="margin:0">نظرات</h3>${rv.map(r=>`<div class=li style="margin:0"><div><b>${esc(r.name)}</b> ${'★'.repeat(r.rating)}<br><small>${esc(r.text)}</small></div></div>`).join('')||'<small>هنوز نظری نیست</small>'}
+ ${T.t?`<select id=rt><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><textarea id=rx placeholder="نظر شما"></textarea><button onclick="rev(${a.id})">ثبت نظر</button>`:'<small>برای ثبت نظر در تب پروفایل وارد شوید</small>'}</div>`;ui()}
+function rev(id){const R=J('rv','{}'),u=J('users','{}')[T.t];R[id]=(R[id]||[]).filter(r=>r.id!=T.t);R[id].push({id:T.t,name:u.name,rating:+$('#rt').value,text:$('#rx').value.slice(0,500)});T.rv=JSON.stringify(R);openApp(id)}
+const dlbox=d=>{const p=d.total?Math.round(d.got/d.total*100):0;return`<div class=pad><div class=bar><i style="width:${p}%"></i></div><small>${fa(p)}٪ · ${d.state=='run'?fa(Math.round((d.speed||0)/1024))+' KB/s':d.state=='paused'?'متوقف':'خطا'}</small><div class=row style="padding:0">${d.state=='run'?`<button onclick="pause(${d.app})">⏸ توقف</button>`:`<button class=p onclick="run(DL[${d.app}])">${d.state=='err'?'تلاش مجدد':'ادامه'}</button>`}<button onclick="cancel(${d.app})">لغو</button></div></div>`};
+function ab(){if(!cur)return'';const d=DL[cur.id],c=inst()[cur.id];
+ if(d&&d.state!='done'&&d.state!='cancel')return dlbox(d);
+ return c>=cur.v.version_code?'<button class=p disabled>دانلودشده ✓</button>':`<button class=p onclick="startDL(${cur.id})">${c?'بروزرسانی':cur.price?'دریافت · '+fa(cur.price)+' ت':'دانلود'}</button>`}
+function ui(){const o=$('#ob');if(o)o.innerHTML=ab();const l=$('#dls');if(l)l.innerHTML=Object.values(DL).filter(d=>d.state!='done'&&d.state!='cancel').map(d=>`<div class=li style="display:block"><b>${esc(d.name)}</b>${dlbox(d)}</div>`).join('')||'<p class=pad><small>دانلودی در جریان نیست</small></p>'}
+function startDL(id){const a=C.apps.find(x=>x.id==id);DL[id]={app:id,v:a.v,name:a.name+'-'+a.v.version,url:a.v.url,chunks:[],got:0,total:a.v.size,state:'run'};run(DL[id])}
+async function run(d){d.state='run';d.ctl=new AbortController();d.t0=Date.now();d.g0=d.got;ui();
+ try{const r=await fetch(d.url,{headers:d.got?{Range:'bytes='+d.got+'-'}:{},signal:d.ctl.signal});if(!r.ok)throw Error();
+  if(r.status==200&&d.got){d.got=0;d.chunks=[]}const cl=+r.headers.get('content-length');if(cl&&!d.got)d.total=cl;
+  const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;d.chunks.push(value);d.got+=value.length;d.speed=(d.got-d.g0)/((Date.now()-d.t0)/1000||1);ui()}
+  d.state='done';await save(d);const i=inst(),a=C.apps.find(x=>x.id==d.app);i[d.app]=d.v.version_code;T.inst=JSON.stringify(i);
+  const h=J('hist','[]');h.push({app:d.app,name:a.name,icon:a.icon,ver:d.v.version,at:new Date().toLocaleString('fa')});T.hist=JSON.stringify(h);d.chunks=[]}
+ catch(e){if(d.state=='run')d.state='err'}ui();if(d.state=='done'&&tab=='dl')view()}
+async function save(d){const blob=new Blob(d.chunks,{type:'application/vnd.android.package-archive'}),FS=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Filesystem;
+ if(FS){const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(blob)});
+  await FS.writeFile({path:'NovaStore/'+d.name+'.apk',data:b64,directory:'EXTERNAL',recursive:true});alert('ذخیره شد در: Android/data/store.nova.app/files/NovaStore/')}
+ else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=d.name+'.apk';a.click()}}
+const pause=v=>{DL[v].state='paused';DL[v].ctl.abort()},cancel=v=>{const d=DL[v];d.state='cancel';d.ctl&&d.ctl.abort();d.chunks=[];ui()};
+load().then(()=>{nav();view()}).catch(()=>$('#v').innerHTML='<p class=pad>خطا در بارگذاری کاتالوگ</p>');
+</script></html>
